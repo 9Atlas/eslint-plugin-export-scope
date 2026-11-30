@@ -26,6 +26,11 @@ export const checkIsImportable = ({
   const exportFile = tsProgram.getSourceFile(exportPath);
   const exportDir = path.dirname(exportPath);
   let scope: string | undefined;
+  // Relative paths ("." and "..") resolve from the file that declares them: the exporting file or the scope file.
+  // Root paths always resolve from the exporting file's project root.
+  let scopeDir = exportDir;
+  const resolveScopePath = (scopePath: string, relativeDir: string) =>
+    getFullScopePath(scopePath.startsWith(".") ? relativeDir : exportDir, scopePath);
 
   if (!exportFile) return true;
 
@@ -125,10 +130,16 @@ export const checkIsImportable = ({
 
     try {
       const exports = parseScopeFile(scopeFilePath);
-      scope = exports.scope;
+      const scopeFileDir = path.dirname(scopeFilePath);
+
+      // Without a default export the file's own default applies, so it stays relative to the exporting file
+      if (exports.scope !== undefined) {
+        scope = exports.scope;
+        scopeDir = scopeFileDir;
+      }
 
       for (const exception of exports.exceptions) {
-        const exceptionFullPath = getFullScopePath(exportDir, exception);
+        const exceptionFullPath = resolveScopePath(exception, scopeFileDir);
         if (!exceptionFullPath) continue;
 
         if (isSubPath(exceptionFullPath, importPath)) {
@@ -145,7 +156,7 @@ export const checkIsImportable = ({
 
   if (scope === "*") return true;
 
-  const fullScopePath = getFullScopePath(exportDir, scope);
+  const fullScopePath = resolveScopePath(scope, scopeDir);
   if (!fullScopePath) return true;
 
   return isSubPath(fullScopePath, importPath);

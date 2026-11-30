@@ -1,6 +1,6 @@
 import ts from "typescript";
 
-export type ScopeFile = { scope: string; exceptions: string[] };
+export type ScopeFile = { scope: string | undefined; exceptions: string[] };
 
 type Ctx = {
   decls: Map<string, ts.VariableDeclaration>;
@@ -100,7 +100,7 @@ export function parseScopeSource(text: string, fileName: string): ScopeFile {
   );
   const ctx = createCtx(sf);
 
-  let scope: string | null = null;
+  let scope: string | undefined;
   let exceptions: string[] | null = null;
   let localExceptions: string[] | null = null;
 
@@ -137,7 +137,7 @@ export function parseScopeSource(text: string, fileName: string): ScopeFile {
     }
   }
 
-  return { scope: scope ?? ".", exceptions: exceptions ?? [] };
+  return { scope, exceptions: exceptions ?? [] };
 }
 
 export function parseScopeFile(absPath: string): ScopeFile {

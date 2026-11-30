@@ -156,6 +156,58 @@ test("cross-package exception (monorepo scenario)", async () => {
   );
 });
 
+test("relative paths in scope files resolve from the scope file at any depth", async () => {
+  await withTempProject(
+    {
+      "src/feature/internal/.scope.default.ts": `export default "..";`,
+      "src/feature/internal/top.ts": `export const top = "";`,
+      "src/feature/internal/sub/sub.ts": `export const sub = "";`,
+      "src/feature/consumer.ts": `
+      import { top } from "./internal/top";
+      import { sub } from "./internal/sub/sub";
+      `,
+
+      "src/lib/.scope.default.ts": `export const exceptions = ["../tools"];`,
+      "src/lib/deep/deepLib.ts": `export const deepLib = "";`,
+      "src/lib/other/privateLib.ts": `export const privateLib = "";`,
+      "src/lib/sibling/consumer.ts": `import { privateLib } from "../other/privateLib";`,
+      "src/tools/consumer.ts": `import { deepLib } from "../lib/deep/deepLib";`,
+
+      "src/ui/.scope.default.ts": `export const exceptions = ["../shared"];`,
+      "src/ui/button/button.ts": `export const button = "";`,
+      "src/ui/shared/lookalike.ts": `import { button } from "../button/button";`,
+      "src/shared/consumer.ts": `import { button } from "../ui/button/button";`,
+
+      "src/lib/widget/index.ts": `export const widgetLib = "";`,
+      "src/lib/consumer.ts": `import { widgetLib } from "./widget";`,
+
+      "src/dot/.scope.default.ts": `export default ".";`,
+      "src/dot/a/deep/x.ts": `export const x = "";`,
+      "src/dot/b/consumer.ts": `import { x } from "../a/deep/x";`,
+
+      "src/pkg/.scope.ts": `export const exceptions = ["../app"];`,
+      "src/pkg/widget/index.ts": `export const widget = "";`,
+      "src/app/consumer.ts": `import { widget } from "../pkg/widget";`,
+
+      "src/kit/.scope.ts": `export default ".";`,
+      "src/kit/card/index.ts": `export const card = "";`,
+      "src/kit/consumer.ts": `import { card } from "./card";`,
+    },
+    async ({ expectLintErr }) => {
+      await expectLintErr("src/feature/consumer.ts", []);
+      await expectLintErr("src/tools/consumer.ts", []);
+      // a scope file without a default export keeps the file's own default
+      await expectLintErr("src/lib/sibling/consumer.ts", ["privateLib"]);
+      await expectLintErr("src/lib/consumer.ts", []);
+      await expectLintErr("src/dot/b/consumer.ts", []);
+      await expectLintErr("src/shared/consumer.ts", []);
+      await expectLintErr("src/ui/shared/lookalike.ts", ["button"]);
+      await expectLintErr("src/app/consumer.ts", []);
+      await expectLintErr("src/kit/consumer.ts", []);
+    },
+  );
+});
+
 test("tsconfig paths aliases (TS 6 replacement for baseUrl)", async () => {
   await withTempProject(
     {

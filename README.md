@@ -109,6 +109,7 @@ export default "";
 
 - `.scope.ts` sets a default scope for all exports from the current directory
 - `.scope.default.ts` sets a default scope for the current directory **AND** all subdirectories
+- Relative paths in scope files (`..`, `../tools`) are resolved from the scope file's directory, so they mean the same thing for every file they apply to
 
 ## Installation
 
